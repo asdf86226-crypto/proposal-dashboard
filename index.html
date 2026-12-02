@@ -2117,7 +2117,7 @@ async function quoteSlides(pres, x, pg, foot) {
   if (pair.length) pages.push(pair);
   let n = 0;
   pages.forEach(pp => {
-    const s = base(pres, 'QUOTATION', `${x.title} — 견적서${q.length > 1 ? ` (${n + 1}${pp.length > 1 ? '~' + (n + pp.length) : ''}/${q.length})` : ''}`, ++pg, foot); n += pp.length;
+    const s = base(pres, 'QUOTATION', `${x.title} — 견적서`, ++pg, foot); n += pp.length;
     const top = 1.12, bot = 5.1, gap = 0.2, w = (9 - gap * (pp.length - 1)) / pp.length;
     const lh = pp.some(o => o.label) ? 0.26 : 0;
     pp.forEach((o, i) => { const cx = 0.5 + i * (w + gap);
