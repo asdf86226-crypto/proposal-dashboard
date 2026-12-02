@@ -155,6 +155,17 @@ details.more>summary{cursor:pointer;font-size:12.5px;color:var(--ink-soft);font-
 details.more>summary::before{content:"▸ ";color:var(--teal)}
 details.more[open]>summary::before{content:"▾ "}
 .morein{margin-top:8px}
+.qimgs{display:flex;flex-wrap:wrap;gap:10px;margin-top:6px}
+.qim{display:flex;flex-direction:column;gap:4px;width:180px}
+.qim input{font-size:12px;padding:4px 6px}
+.qpic{position:relative;width:180px;height:230px;border:1px solid var(--line);border-radius:6px;background:#FFFFFF;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.qpic img{max-width:100%;max-height:100%;object-fit:contain}
+.qpic .x{position:absolute;top:3px;right:3px;background:rgba(255,255,255,.9);border-radius:4px;display:none}
+.qpic:hover .x{display:block}
+.qpic.add{border:1px dashed var(--edge);background:var(--panel);color:var(--ink-soft);flex-direction:column;gap:6px;font-size:13px;text-align:center;line-height:1.3;cursor:pointer}
+.qpic.add small{font-size:11px;color:var(--muted)}
+.qpic.add:focus{outline:2px solid var(--teal);outline-offset:-2px}
+#subQuotes.over{outline:2px dashed var(--teal);outline-offset:4px;border-radius:8px}
 .exprev.over{outline:2px dashed var(--teal);outline-offset:2px}
 .ladder{display:flex;gap:6px;flex-wrap:wrap}
 .ladder div{border:1px solid var(--line);border-radius:6px;padding:6px 10px;text-align:center;min-width:92px;background:var(--panel)}
@@ -1065,6 +1076,8 @@ function renderSub() {
       <tbody>${s.items.map((p, i) => partRow(p, i, p.id === s.curPart)).join('')}</tbody></table></div>
     <div class="row" style="margin-top:8px"><button class="b" id="partAdd">+ 품목 추가</button><span class="status" id="partInfo"></span></div>
     <div class="fld" style="margin-top:12px"><label>메모 (PPT에 들어갑니다)</label><textarea data-k="note">${esc(s.note)}</textarea></div>
+    <div class="fld qbox" id="subQuotes" style="margin-top:12px"><label>견적서 (PPT에 원본 그대로 들어갑니다) — 견적서를 캡처해서 ＋ 칸을 누르고 Ctrl+V · 끌어다 놓기 · 더블클릭하면 파일 고르기</label>
+      <div class="qimgs">${quoteHtml(s)}</div></div>
   </div>
   <div class="card"><h2>제안 요약 <span class="pill">PPT 첫 장</span></h2>
     <p class="hint">PPT 2쪽 모양 그대로입니다 — 숫자는 자동으로 계산되고, 제안 사항만 카드 안에 쓰면 됩니다.</p>
@@ -1074,10 +1087,40 @@ function renderSub() {
   <div class="card" id="subUsageCard"><h2>사용량 근거 — <span id="usageName"></span></h2><div id="subUsage"></div></div>`;
   renderSubResult();
 }
+/* ---------- 견적서 첨부 (캡처 이미지) → PPT '견적서' 장 ---------- */
+function quoteHtml(s) {
+  const q = s.quotes || [];
+  return q.map((x, i) => `<div class="qim"><div class="qpic"><img src="${x.img}" alt=""><button class="x" data-qdel="${i}" title="빼기">×</button></div>
+    <input data-qlabel="${i}" value="${esc(x.label || '')}" placeholder="이름표 (예: 수도명가 · 715029.4)"></div>`).join('')
+    + `<div class="qim"><div class="qpic add" tabindex="0" data-qadd title="누른 뒤 Ctrl+V · 끌어다 놓기 · 더블클릭: 파일"><span>＋ 견적서</span><small>누르고 Ctrl+V<br>더블클릭: 파일</small></div></div>`;
+}
+async function quoteAdd(files) {
+  const s = curS(); if (!s) return; s.quotes = s.quotes || [];
+  const fs = [...files].filter(f => f && /^image\//.test(f.type));
+  if (!fs.length) { toast('그림 파일이 아닙니다 — 견적서를 캡처해서 넣어 주세요'); return; }
+  for (const f of fs) s.quotes.push({ img: await shrinkImage(f, 1800), label: '' });
+  save(); $('#subQuotes .qimgs').innerHTML = quoteHtml(s); toast(`견적서 ${fs.length}장을 넣었습니다`);
+  const ins = $$('#subQuotes [data-qlabel]'); if (ins.length) ins[ins.length - 1].focus();
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('[data-qadd]'); if (a) { a.focus(); return; }
+  const d = e.target.closest && e.target.closest('[data-qdel]'); if (d) { const s = curS(); s.quotes.splice(+d.dataset.qdel, 1); save(); $('#subQuotes .qimgs').innerHTML = quoteHtml(s); }
+});
+document.addEventListener('dblclick', e => { if (!(e.target.closest && e.target.closest('[data-qadd]'))) return; const fi = document.createElement('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.onchange = () => quoteAdd(fi.files); fi.click(); });
+document.addEventListener('paste', e => {
+  const a = document.activeElement; if (!a || !a.closest || !a.closest('#subQuotes')) return;
+  const files = [...((e.clipboardData || {}).items || [])].filter(i => i.kind === 'file' && /^image\//.test(i.type)).map(i => i.getAsFile()); if (!files.length) return;
+  if (a.dataset.qlabel !== undefined && (e.clipboardData.getData('text/plain') || '').trim()) return;
+  e.preventDefault(); quoteAdd(files);
+});
+document.addEventListener('dragover', e => { const t = e.target.closest && e.target.closest('#subQuotes'); if (t) { e.preventDefault(); t.classList.add('over'); } });
+document.addEventListener('dragleave', e => { const t = e.target.closest && e.target.closest('#subQuotes'); if (t) t.classList.remove('over'); });
+document.addEventListener('drop', e => { const t = e.target.closest && e.target.closest('#subQuotes'); if (!t) return; e.preventDefault(); t.classList.remove('over'); quoteAdd(e.dataTransfer.files); });
 const partOf = el => { const tr = el.closest('tr[data-part]'); const s = curS(); return tr && s ? s.items.find(p => p.id === tr.dataset.part) : null; };
 $('#subEdit').addEventListener('input', e => {
   const s = curS(); if (!s) return; const t = e.target;
   if (t.dataset.ex) { s.exec = s.exec || newExec(); s.exec[t.dataset.ex] = t.value; save(); renderSubExec(); return; }
+  if (t.dataset.qlabel !== undefined) { s.quotes[+t.dataset.qlabel].label = t.value; save(); return; }
   if (t.dataset.k) { s[t.dataset.k] = t.value; save(); if (t.dataset.k === 'title') renderSubList(); renderSubResult(); return; }
   const p = t.dataset.pk && partOf(t); if (!p) return;
   if (t.readOnly) return;
@@ -2064,6 +2107,25 @@ async function buildPricePpt() {
 }
 
 /* ---------- 부품 대체 PPT ---------- */
+/* 견적서 원본: 가로로 긴 견적서는 한 장에 1개, 세로 견적서는 한 장에 2개씩 */
+async function quoteSlides(pres, x, pg, foot) {
+  const q = (x.quotes || []).filter(o => o.img); if (!q.length) return pg;
+  await preload(q.map(o => o.img));
+  const ratio = u => { const im = new Image(); im.src = u; return im.naturalWidth && im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0.75; };
+  const pages = []; let pair = [];
+  q.forEach(o => { if (ratio(o.img) > 1.1) { if (pair.length) { pages.push(pair); pair = []; } pages.push([o]); } else { pair.push(o); if (pair.length === 2) { pages.push(pair); pair = []; } } });
+  if (pair.length) pages.push(pair);
+  let n = 0;
+  pages.forEach(pp => {
+    const s = base(pres, 'QUOTATION', `${x.title} — 견적서${q.length > 1 ? ` (${n + 1}${pp.length > 1 ? '~' + (n + pp.length) : ''}/${q.length})` : ''}`, ++pg, foot); n += pp.length;
+    const top = 1.12, bot = 5.1, gap = 0.2, w = (9 - gap * (pp.length - 1)) / pp.length;
+    const lh = pp.some(o => o.label) ? 0.26 : 0;
+    pp.forEach((o, i) => { const cx = 0.5 + i * (w + gap);
+      if (o.label) T(s, o.label, cx, top, w, 0.22, { fontSize: 9.5, bold: true, color: C.teal });
+      box(s, cx, top + lh, w, bot - top - lh, 'FFFFFF', C.line, 0.04); addImg(s, o.img, cx + 0.05, top + lh + 0.05, w - 0.1, bot - top - lh - 0.1); });
+  });
+  return pg;
+}
 async function buildSubPpt() {
   let list = S.subs.filter(s => s.pick); if (!list.length) list = S.subs.filter(s => s.id === S.curSub);
   if (!list.length) return null;
@@ -2106,6 +2168,7 @@ async function buildSubPpt() {
     y += 0.72;
     const memo = [x.note, D ? `MMS 기준: 구매 ${D.meta.buyAsOf || '–'} · 판매 ${D.meta.sellAsOf || '–'}${D.meta.win ? `, 사용량 ${D.meta.win[0]}~${D.meta.win[1]}` : ''}` : ''].filter(Boolean).join('\n\n');
     if (5.15 - y > 0.45) { box(s, 0.5, y, 9, 5.15 - y, C.bg, null); T(s, '메모', 0.65, y + 0.08, 8.7, 0.2, { fontSize: 8.5, bold: true, color: C.teal }); T(s, memo, 0.65, y + 0.32, 8.7, 5.15 - y - 0.4, { fontSize: 8, color: C.ink }); }
+    pg = await quoteSlides(pres, x, pg, foot);
     // 품목별 사용량 근거 (화면의 '사용량 근거'와 같은 내용) — [참고]로 맨 뒤에
     appendix.push(() => x.items.forEach((pt, pi) => {
       const r = R.parts[pi]; if (!r.us || !D || !D.meta.win) return;
