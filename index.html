@@ -431,7 +431,7 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
 
 <script>
 /* ===================================================================
-   제품 제안 대시보드 — 태성정밀 개발기획팀
+   제품 제안 대시보드 — 태성정밀 사업개발실 사업개발팀
    =================================================================== */
 const SAMPLE_IMGS = {};
 const PUBLIC_BUILD = true; // 공개용: 예시 숫자 · 사진 없이 빈 상태로 시작
@@ -490,7 +490,7 @@ function defaultSettings() {
   return {
     fxTable: FX_DEFAULT, fxMonth: '2026-10', fxUsd: 1337.66, fxCny: 200.02,
     costImport: 10, costAgent: 0, costDomestic: 0, sga: 8.7, op: 20, consumerMult: 2,
-    method: '매출 대비', roundUnit: 100, footerOrg: '태성정밀 개발기획팀 → 영업팀',
+    method: '매출 대비', roundUnit: 100, footerOrg: '태성정밀 사업개발실 사업개발팀 → 영업팀',
     exInternal: false, internalNames: '플로우텍, 태성정밀', paUrl: '', teamsTo: '', spCompany: '태성정밀', spLast: null
   };
 }
@@ -502,7 +502,7 @@ function newSub() {
 function sampleSub() { return null; }
 function emptyProposal() {
   return {
-    id: uid(), title: '새 제안서', kicker: 'SALES PROPOSAL', coverTitle: '', subtitle: '', from: '개발기획팀 → 영업팀', date: '', baseDate: '', coverImg: '',
+    id: uid(), title: '새 제안서', kicker: 'SALES PROPOSAL', coverTitle: '', subtitle: '', from: '사업개발실 사업개발팀 → 영업팀', date: '', baseDate: '', coverImg: '',
     summary: { why: '', what: '', cost: '', price: '', review: '' },
     bg: { on: true, curLabel: '현행 제품', curCode: '', rows: '', nextTitle: '후속 제품 준비 방향', next: [{ t: '', d: '' }, { t: '', d: '' }, { t: '', d: '' }] },
     market: { on: true, title: '', items: '', notes: [{ t: '', d: '' }, { t: '', d: '' }, { t: '', d: '' }], source: '' },
@@ -2407,7 +2407,11 @@ document.addEventListener('change', e => { if (setKeys.includes(e.target.id) || 
   try { const p = JSON.parse(localStorage.getItem('ts-dash-pending') || 'null'); if (p && p.settings && (!st || (p._savedAt || 0) > (st._savedAt || 0))) st = p; localStorage.removeItem('ts-dash-pending'); } catch (e) { }
   S = st && st.settings ? st : freshState();
   S.settings = Object.assign(defaultSettings(), S.settings);
-  (S.subs || []).forEach(normSub); normPrice(S); flushSave();
+  (S.subs || []).forEach(normSub); normPrice(S);
+  { const re = /(사업개발실\s*)?개발기획팀/g, to = '사업개발실 사업개발팀'; // 부서 이동: 저장된 바닥글 · 제안서 작성 부서도 바꿈
+    S.settings.footerOrg = String(S.settings.footerOrg || '').replace(re, to);
+    (S.props || []).forEach(p => { if (p.from) p.from = String(p.from).replace(re, to); }); }
+  flushSave();
   buildD(await KV.get('raw'));
   renderAll();
   spStart(); // 로그인 기록이 있으면 창 없이 바뀐 파일만 받아 옴
