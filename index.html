@@ -202,6 +202,7 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
   </nav>
 </header>
 <div class="sp-top" id="spTop" title="쉐어포인트(MMS) 자료 기준 시각 — 열 때마다 바뀐 자료가 있으면 자동으로 받습니다"></div>
+<div class="sp-top" id="stTop" title="입력한 자료 저장 위치 — 쉐어포인트 MMS › 오정민매니저 › 상품제안"></div>
 <main>
 
 <!-- ============ 판매가 산출 ============ -->
@@ -366,10 +367,11 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
 
   <div class="card">
     <h2>저장 · 백업</h2>
-    <p class="hint">입력한 내용은 이 PC 브라우저에 자동 저장됩니다. 다른 PC로 옮기거나 백업하려면 파일로 내보내세요. (MMS 데이터는 내보내기에 포함되지 않습니다.)</p>
+    <p class="hint">입력한 내용은 이 브라우저에 자동 저장되고, 담당자 회사 계정으로 로그인하면 쉐어포인트(MMS › 오정민매니저 › 상품제안)에도 자동 저장됩니다. 그래서 다른 PC · 포털에서 열어도 같은 자료가 보입니다. 따로 백업하려면 파일로 내보내세요. (MMS 데이터는 내보내기에 포함되지 않습니다.)</p>
     <div class="row">
       <button class="b" id="expJson">내보내기 (.json)</button>
       <button class="b" id="impJson">가져오기</button>
+      <button class="b" id="expOld" hidden title="쉐어포인트 자료로 바꾸기 전 이 브라우저에 있던 자료">쉐어포인트 받기 전 자료 내보내기</button>
       <input type="file" id="impFile" accept="application/json,.json" hidden>
       <button class="b" id="resetAll" style="color:var(--red)">처음 상태로 초기화</button>
     </div>
@@ -423,7 +425,7 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
 
 <dialog id="dlgAsk">
   <div class="hd">확인</div>
-  <div class="bd"><p id="askMsg" style="margin:0"></p></div>
+  <div class="bd"><p id="askMsg" style="margin:0;white-space:pre-line"></p></div>
   <div class="ft"><button class="b" id="askNo">취소</button><button class="b d" id="askOk">확인</button></div>
 </dialog>
 
@@ -537,7 +539,7 @@ function freshState() {
   const p = sampleProposal(); const s = sampleSub(); return normPrice({ v: 1, settings: defaultSettings(), priceSets: [newPriceSet('스프레이건 유통가 (예시)', samplePriceRows())], subs: [s], props: [p], curSub: s.id, curProp: p.id }); }
 let saveT = null;
 function save() { clearTimeout(saveT); saveT = setTimeout(flushSave, 400); }
-function flushSave() { clearTimeout(saveT); saveT = null; if (!S) return; S._savedAt = Date.now(); return KV.set('state', JSON.parse(JSON.stringify(S))); }
+function flushSave() { clearTimeout(saveT); saveT = null; if (!S) return; if (SPS.mode === 'viewer') return; S._savedAt = Date.now(); const p = KV.set('state', JSON.parse(JSON.stringify(S))); SPS.changed(); return p; }
 // 탭을 닫거나 새로고침할 때: 브라우저 저장소(IndexedDB)는 끝나기 전에 끊길 수 있어 localStorage 에도 바로 한 벌 남김
 addEventListener('pagehide', () => { if (!saveT) return; flushSave(); try { localStorage.setItem('ts-dash-pending', JSON.stringify(S)); } catch (e) { } });
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveT) flushSave(); });
@@ -831,7 +833,7 @@ function spLine(state, extra) { // state: 'checking' | 'on' | 'off' | 'error' | 
   const tail = `(쉐어포인트 ${(l.companies || '').replace(/ \+ /g, '·')}${l.restAt ? ' · ' + l.restAt + ' 기준' : ''})`;
   el.innerHTML = `<span class="dot"></span><b>쉐어포인트(MMS) 연결됨</b><span>${esc(parts.join(' · ') + ' ' + tail)}</span><button class="b sp-btn ghost" id="spBtn" title="지금 다시 확인">↻</button>`;
 }
-document.addEventListener('click', e => { if (e.target.closest('#spBtn')) spSync(true); });
+document.addEventListener('click', e => { if (e.target.closest('#spBtn')) spSync(true).then(() => SPS.sync(false)); });
 async function spSync(interactive) {
   if (!spOk() || spBusy) return;
   spBusy = true; spLastCheck = Date.now();
@@ -869,6 +871,180 @@ async function spSync(interactive) {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - spLastCheck > 30 * 60e3) spSync(false); });
 function spStart() { if (!spOk()) { spLine('na'); return; } spLine(ST().spLast ? 'on' : 'checking'); spSync(false); }
+
+/* ---------------- 쉐어포인트 저장소 — 입력한 자료를 회사 쉐어포인트에 둔다 (발주현황 · 구매요청과 같은 방식) ----------------
+ * 파일: TDC › 문서 › MMS › 오정민매니저 › 상품제안 › 상품제안.json  (사진 · 견적서 캡처는 같은 폴더 › 사진 › 이름.jpg 로 따로)
+ * - 담당자(SPS_OWNERS) 회사 계정: 열 때 최신 파일을 받아 쓰고, 고치면 몇 초 뒤 자동으로 올린다(eTag If-Match 로 덮어쓰기 사고 방지).
+ *   처음 한 번은 위쪽 줄의 「이 브라우저 자료를 쉐어포인트에 올리기」를 눌러 올린다.
+ * - 다른 직원: 공유 보기(읽기 전용). 화면에서 고쳐 볼 수는 있지만 저장되지 않는다.
+ * - 로그인 기록이 없으면 예전처럼 이 브라우저에만 저장한다.
+ * GitHub 판과 포털 판이 같은 파일을 쓴다. 파워오토메이트 주소(paUrl)는 파일에 넣지 않는다. */
+const SPS_OWNERS = ['jmoh@tsbath.com'];
+const SPS_DIR = '오정민매니저/상품제안', SPS_FILE = SPS_DIR + '/상품제안.json', SPS_IMG = SPS_DIR + '/사진';
+const SPS = (() => {
+  let mode = '';            // '' = 이 브라우저만 · 'owner' = 담당자(자동 저장) · 'viewer' = 공유 보기
+  let SYNC = null;          // { eTag, sig, at } 마지막으로 쉐어포인트와 맞춘 상태 (KV 'spSync')
+  let busy = false, pushT = null, lastCheck = 0, state = '', note = '', imgNames = null, appP = null, siteP = null;
+  const C = () => window.MmsSp.CFG;
+  const loadMsal = () => window.msal ? Promise.resolve() : new Promise((ok, bad) => { const s = document.createElement('script'); s.src = window.MMS_SP_MSAL_SRC || 'vendor/msal-browser.min.js'; s.onload = ok; s.onerror = () => bad(new Error('로그인 도구를 불러오지 못했습니다')); document.head.appendChild(s); });
+  const app = () => appP || (appP = (async () => { await loadMsal(); const c = C();
+    const a = new msal.PublicClientApplication({ auth: { clientId: c.clientId, authority: 'https://login.microsoftonline.com/' + c.tenantId, redirectUri: c.redirect }, cache: { cacheLocation: 'localStorage' } });
+    await a.initialize(); return a; })().catch(e => { appP = null; throw e; }));
+  async function account() { const a = await app(); return a.getAllAccounts().find(x => x.tenantId === C().tenantId) || null; }
+  async function email() { try { const a = await account(); return a ? String(a.username || '').toLowerCase() : ''; } catch (e) { return ''; } }
+  async function tokenW(interactive) {
+    const a = await app(); const acc = await account(); const sc = ['Sites.ReadWrite.All'];
+    if (acc) { try { return (await a.acquireTokenSilent({ scopes: sc, account: acc })).accessToken; } catch (e) { if (!interactive) { e.needLogin = true; throw e; } } }
+    else if (!interactive) { const e = new Error('쉐어포인트 로그인이 필요합니다'); e.needLogin = true; throw e; }
+    return (await a.acquireTokenPopup({ scopes: sc, account: acc || undefined })).accessToken;
+  }
+  async function httpErr(res, what) { let m = ''; try { const j = await res.json(); m = j && j.error && (j.error.code + ': ' + j.error.message); } catch (e) { } const e = new Error(what + ' — 쉐어포인트 오류 ' + res.status + (m ? ' (' + m + ')' : '')); e.status = res.status; return e; }
+  const siteId = t => siteP || (siteP = (async () => { const c = C(), K = 'mmsSpSiteId:' + c.host + c.site;
+    try { const v = localStorage.getItem(K); if (v) return v; } catch (e) { }
+    const r = await fetch('https://graph.microsoft.com/v1.0/sites/' + c.host + ':' + c.site + '?$select=id', { headers: { Authorization: 'Bearer ' + t } });
+    if (!r.ok) throw await httpErr(r, '쉐어포인트 사이트'); const id = (await r.json()).id; try { localStorage.setItem(K, id); } catch (e) { } return id; })().catch(e => { siteP = null; throw e; }));
+  const itemUrl = async (p, t) => 'https://graph.microsoft.com/v1.0/sites/' + (await siteId(t)) + '/drive/root:/' + [C().root].concat(p.split('/')).filter(Boolean).map(encodeURIComponent).join('/');
+  async function putBlob(path, body, type, t, h0) {
+    const base = await itemUrl(path, t);
+    if (!(body instanceof Blob) || body.size <= 4 * 1024 * 1024) {
+      const r = await fetch(base + ':/content', { method: 'PUT', headers: Object.assign({ Authorization: 'Bearer ' + t, 'Content-Type': type }, h0 || {}), body });
+      if (!r.ok) throw await httpErr(r, path); return r.json();
+    }
+    const s0 = await fetch(base + ':/createUploadSession', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: JSON.stringify({ item: { '@microsoft.graph.conflictBehavior': 'replace' } }) });
+    if (!s0.ok) throw await httpErr(s0, path); const up = (await s0.json()).uploadUrl; const CH = 320 * 1024 * 12;
+    for (let at = 0; at < body.size; at += CH) { const end = Math.min(at + CH, body.size);
+      const r = await fetch(up, { method: 'PUT', headers: { 'Content-Range': 'bytes ' + at + '-' + (end - 1) + '/' + body.size }, body: body.slice(at, end) });
+      if (!r.ok && r.status !== 202) throw await httpErr(r, path); if (end === body.size) return r.json(); }
+  }
+  async function listImgs(t) {
+    if (imgNames) return imgNames; const out = new Set();
+    let url = (await itemUrl(SPS_IMG, t)) + ':/children?$select=name&$top=999';
+    while (url) { const r = await fetch(url, { headers: { Authorization: 'Bearer ' + t }, cache: 'no-store' });
+      if (r.status === 404) break; if (!r.ok) throw await httpErr(r, SPS_IMG); const j = await r.json();
+      (j.value || []).forEach(x => out.add(x.name)); url = j['@odata.nextLink'] || ''; }
+    return (imgNames = out);
+  }
+
+  /* 사진(data:image/…)은 'spimg:이름' 으로 바꿔 파일과 따로 둔다. 이름은 내용의 해시라 같은 사진은 한 번만 올라간다 */
+  async function hashName(u) { const m = /^data:image\/(\w+)/.exec(u); const ext = m && m[1] === 'png' ? 'png' : m && m[1] === 'webp' ? 'webp' : 'jpg';
+    const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u)); return [...new Uint8Array(h)].slice(0, 12).map(b => b.toString(16).padStart(2, '0')).join('') + '.' + ext; }
+  const imgCache = new Map(); // dataURL → 이름 (이번 세션)
+  async function share(st) { // 올릴 모양: '_' 로 시작하는 값 · MMS 기준 시각 · 파워오토메이트 주소 빼기, 사진은 이름으로
+    const imgs = {};
+    const walk = async v => {
+      if (typeof v === 'string') { if (!v.startsWith('data:image/')) return v; let n = imgCache.get(v); if (!n) { n = await hashName(v); imgCache.set(v, n); } imgs[n] = v; return 'spimg:' + n; }
+      if (Array.isArray(v)) { const o = []; for (const x of v) o.push(await walk(x)); return o; }
+      if (v && typeof v === 'object') { const o = {}; for (const k of Object.keys(v)) { if (k[0] === '_') continue; o[k] = await walk(v[k]); } return o; }
+      return v;
+    };
+    const d = await walk(st); if (d.settings) { delete d.settings.spLast; delete d.settings.paUrl; }
+    const text = JSON.stringify(d); return { d, imgs, sig: await hashName(text) };
+  }
+  async function hydrate(d, onProg) { // 'spimg:이름' → 사진 (이 브라우저에 받아 둔 것 먼저, 없으면 쉐어포인트에서)
+    const need = new Set(); const scan = v => { if (typeof v === 'string') { if (v.startsWith('spimg:')) need.add(v.slice(6)); } else if (Array.isArray(v)) v.forEach(scan); else if (v && typeof v === 'object') Object.values(v).forEach(scan); };
+    scan(d); const got = {}; const list = [...need]; let done = 0;
+    const one = async n => { let u = await KV.get('img:' + n);
+      if (!u) { const r = await MmsSp.download(SPS_IMG + '/' + n, false); u = await new Promise((ok, bad) => { const fr = new FileReader(); fr.onload = () => ok(String(fr.result).replace(/^data:[^;,]*/, 'data:image/' + (n.endsWith('.png') ? 'png' : n.endsWith('.webp') ? 'webp' : 'jpeg'))); fr.onerror = bad; fr.readAsDataURL(new Blob([r.bytes])); }); await KV.set('img:' + n, u); }
+      got[n] = u; imgCache.set(u, n); done++; onProg && onProg(done, list.length); };
+    for (let i = 0; i < list.length; i += 4) await Promise.all(list.slice(i, i + 4).map(n => one(n).catch(() => { got[n] = ''; done++; })));
+    const put = v => typeof v === 'string' ? (v.startsWith('spimg:') ? (got[v.slice(6)] || '') : v) : Array.isArray(v) ? v.map(put) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, put(x)])) : v;
+    return put(d);
+  }
+  function isBlank(st) { // 처음 상태 그대로인지: 처음 상태에 없는 글자 · 숫자 · 사진이 하나도 없으면 빈 자료로 본다
+    const leaves = (v, out, k) => { if (k && /^(_|id$|cur|date$|settings$)/.test(k)) return out;
+      if (typeof v === 'string') { if (v.trim()) out.add(v.trim()); } else if (typeof v === 'number') { if (v) out.add(String(v)); }
+      else if (Array.isArray(v)) v.forEach(x => leaves(x, out)); else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, x]) => leaves(x, out, kk));
+      return out; };
+    const base = leaves(freshState(), new Set()); base.add('1'); base.add('새 런칭 제안 건'); base.add('새 제안서'); base.add('새 부품 대체 검토');
+    for (const x of leaves(st, new Set())) if (!base.has(x) && !/^런칭 제안 건 \d+$/.test(x)) return false;
+    return true;
+  }
+  function line() {
+    const el = $('#stTop'); if (!el) return;
+    if (!mode) { el.innerHTML = ''; el.className = 'sp-top'; return; }
+    if (mode === 'viewer') { el.className = 'sp-top on'; el.innerHTML = `<span class="dot"></span><b>공유 보기</b><span>· 오정민 매니저가 쉐어포인트에 저장한 자료입니다${note ? ' (' + esc(note) + ')' : ''} · 여기서 고친 내용은 저장되지 않아요</span>`; return; }
+    if (state === 'none') { el.className = 'sp-top off'; el.innerHTML = `<span class="dot"></span><b>쉐어포인트 저장 전</b><span>· 지금은 이 브라우저에만 저장돼요</span><button class="b sp-btn" id="stUp">☁ 이 브라우저 자료를 쉐어포인트에 올리기</button>`; return; }
+    if (state === 'error') { el.className = 'sp-top off'; el.innerHTML = `<span class="dot"></span><b>쉐어포인트 저장 못 함</b><span>${esc(note)}</span><button class="b sp-btn" id="stRetry">다시 시도</button>`; return; }
+    el.className = 'sp-top ' + (state === 'busy' ? '' : 'on');
+    el.innerHTML = `<span class="dot"></span><b>${state === 'busy' ? '쉐어포인트에 저장 중…' : '쉐어포인트에 자동 저장'}</span><span>${esc(note)}</span>`;
+  }
+  const set = (s, n) => { state = s; note = n || ''; line(); };
+  const hm = t => { const d = new Date(t), p = x => String(x).padStart(2, '0'); return `${d.getMonth() + 1}/${d.getDate()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
+  async function saveSync(o) { SYNC = o; await KV.set('spSync', o); }
+
+  async function apply(payload, eTag, sig) { // 쉐어포인트 자료로 화면 바꾸기
+    set('busy', '사진 받는 중…');
+    const d = await hydrate(payload.data, (a, b) => set('busy', `사진 받는 중 ${a}/${b}`));
+    const keep = S && S.settings ? { paUrl: S.settings.paUrl, spLast: S.settings.spLast } : {};
+    d.settings = Object.assign(defaultSettings(), d.settings || {}, mode === 'owner' ? keep : { spLast: keep.spLast || null });
+    S = d; (S.subs || []).forEach(normSub); normPrice(S);
+    if (mode === 'owner') { await saveSync({ eTag, sig, at: payload.savedAt }); await KV.set('state', JSON.parse(JSON.stringify(S))); }
+    renderAll();
+  }
+  async function push(force) { // 담당자: 바뀐 게 있으면 올리기
+    if (mode !== 'owner' || busy || !S) return; if (!force && !(SYNC && SYNC.eTag)) return;
+    busy = true; clearTimeout(pushT);
+    try {
+      const sh = await share(S); if (!force && SYNC && sh.sig === SYNC.sig) { set('on', '마지막 저장 ' + hm(SYNC.at || Date.now())); return; }
+      set('busy'); const t = await tokenW(!!force);
+      const have = await listImgs(t); let k = 0; const names = Object.keys(sh.imgs).filter(n => !have.has(n));
+      for (const n of names) { set('busy', `사진 올리는 중 ${++k}/${names.length}`); const b = await (await fetch(sh.imgs[n])).blob(); await putBlob(SPS_IMG + '/' + n, b, b.type || 'image/jpeg', t); have.add(n); await KV.set('img:' + n, sh.imgs[n]); }
+      const now = Date.now(); const by = await email();
+      const body = JSON.stringify({ v: 1, app: 'proposal-dashboard', savedAt: now, by, sig: sh.sig, data: sh.d });
+      const h = SYNC && SYNC.eTag ? { 'If-Match': SYNC.eTag } : (force === 'overwrite' ? {} : { 'If-None-Match': '*' });
+      const r = await putBlob(SPS_FILE, body, 'application/json; charset=utf-8', t, h);
+      await saveSync({ eTag: r.eTag, sig: sh.sig, at: now }); set('on', '마지막 저장 ' + hm(now));
+    } catch (e) {
+      if (e.status === 412) { busy = false; set('busy', '다른 곳에서 고친 자료 확인 중…'); return await sync(false, true); }
+      const tx = (MmsSp.errorText && MmsSp.errorText(e)) || e.message; if (e.needLogin) set('error', '회사 계정 로그인이 필요해요'); else if (tx) set('error', tx); else set('none');
+    } finally { busy = false; }
+  }
+  async function sync(interactive, conflict) {
+    if (!window.MmsSp || !MmsSp.CFG || busy) return; busy = true; lastCheck = Date.now();
+    try {
+      if (!SYNC) SYNC = (await KV.get('spSync')) || {};
+      if (!(await MmsSp.signedIn())) { mode = ''; line(); return; }
+      const em = await email(); mode = SPS_OWNERS.includes(em) ? 'owner' : 'viewer';
+      let r = null;
+      try { r = await MmsSp.download(SPS_FILE, interactive, mode === 'owner' && SYNC.eTag ? SYNC.eTag : undefined); }
+      catch (e) { if (e.status !== 404) throw e; }
+      if (!r) { // 아직 쉐어포인트에 파일이 없음
+        if (mode === 'viewer') { mode = ''; line(); return; }
+        await saveSync({}); set('none'); return;
+      }
+      if (mode === 'viewer') { const p = JSON.parse(new TextDecoder().decode(r.bytes)); await apply(p, r.meta.eTag, p.sig); set('on', p.savedAt ? hm(p.savedAt) + ' 저장본' : ''); return; }
+      if (!r.bytes) { busy = false; return await push(false); } // 쉐어포인트는 그대로 → 여기서 고친 게 있으면 올림
+      const p = JSON.parse(new TextDecoder().decode(r.bytes));
+      const mine = await share(S); const localChanged = SYNC.eTag ? mine.sig !== SYNC.sig : !isBlank(S) && mine.sig !== p.sig;
+      if (localChanged && mine.sig !== p.sig) {
+        const useSp = await ask(`쉐어포인트에 ${p.savedAt ? hm(p.savedAt) + '에 ' : ''}저장된 자료가 이 브라우저 자료와 달라요.\n\n[쉐어포인트 자료 쓰기]를 누르면 쉐어포인트 자료로 바꾸고, 지금 이 브라우저 자료는 '데이터 · 설정 › 저장 · 백업'에서 따로 내보낼 수 있게 남겨 둬요.\n[취소]를 누르면 이 브라우저 자료로 쉐어포인트를 덮어써요.`, '쉐어포인트 자료 쓰기');
+        if (!useSp) { await saveSync({ eTag: r.meta.eTag, sig: '' }); busy = false; return await push(true); }
+        await KV.set('stateBeforeSp', JSON.parse(JSON.stringify(S))); renderBackupBtn();
+      }
+      await apply(p, r.meta.eTag, p.sig); set('on', '마지막 저장 ' + hm(p.savedAt || Date.now()));
+      if (conflict) toast('다른 곳에서 고친 쉐어포인트 자료를 받아 왔어요');
+    } catch (e) {
+      const tx = (MmsSp.errorText && MmsSp.errorText(e)) || e.message;
+      if (e.needLogin) { mode = ''; line(); } else if (tx) set('error', tx);
+    } finally { busy = false; }
+  }
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#stUp')) { // 처음 한 번: 이 브라우저 자료를 쉐어포인트로
+      if (isBlank(S) && !(await ask('이 브라우저에는 입력한 자료가 없어요. 빈 상태로 쉐어포인트 파일을 만들까요?\n(다른 PC에 자료가 있으면 그 PC에서 이 버튼을 누르세요)', '빈 상태로 만들기'))) return;
+      try { await tokenW(true); } catch (er) { const tx = MmsSp.errorText(er); if (tx) toast(tx, 6000); return; }
+      await push(true); if (state === 'on') toast('쉐어포인트에 올렸어요. 이제 고치면 자동으로 저장돼요');
+    }
+    if (e.target.closest('#stRetry')) { try { await tokenW(true); } catch (er) { } sync(true); }
+  });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mode && Date.now() - lastCheck > 60e3) sync(false); });
+  return {
+    get mode() { return mode; },
+    sync,
+    changed() { if (mode === 'owner' && SYNC && SYNC.eTag) { clearTimeout(pushT); pushT = setTimeout(() => push(false), 2500); } }
+  };
+})();
+async function renderBackupBtn() { const b = $('#expOld'); if (b) b.hidden = !(await KV.get('stateBeforeSp')); }
+
 
 /* MMS 자료 → 품목별 집계. raw 는 직접 넣은 파일({buy, sell, bom}) 또는 쉐어포인트에서 받은 두 회사 자료({parts}) */
 const GROUP_NAMES = ['플로우텍', '태성정밀']; // 거래처 이름에 이 말이 들어가면 그룹사 거래로 봄
@@ -2396,6 +2572,7 @@ $('#fileIn').onchange = e => { if (e.target.files.length) loadFiles([...e.target
 drop.addEventListener('drop', e => { const fs = [...e.dataTransfer.files].filter(f => /\.xlsx?$/i.test(f.name)); if (fs.length) loadFiles(fs); });
 $('#expJson').onclick = () => downloadBlob(new Blob([JSON.stringify(S, null, 1)], { type: 'application/json' }), `제품제안대시보드_백업_${today()}.json`);
 $('#impJson').onclick = () => $('#impFile').click();
+$('#expOld').onclick = async () => { const o = await KV.get('stateBeforeSp'); if (o) downloadBlob(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }), `제품제안대시보드_쉐어포인트전_${today()}.json`); };
 $('#impFile').onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o.settings || !(o.priceRows || o.priceSets)) throw new Error('형식이 다릅니다'); S = normPrice(o); save(); renderAll(); toast('가져왔습니다'); } catch (err) { toast('가져오지 못했습니다: ' + err.message, 5000); } };
 $('#resetAll').onclick = async () => { if (!(await ask('입력한 내용을 모두 지우고 처음 상태로 되돌릴까요? MMS 데이터는 그대로 둡니다.', '초기화'))) return; S = freshState(); save(); renderAll(); toast('처음 상태로 되돌렸습니다'); };
 
@@ -2416,6 +2593,8 @@ document.addEventListener('change', e => { if (setKeys.includes(e.target.id) || 
   buildD(await KV.get('raw'));
   renderAll();
   spStart(); // 로그인 기록이 있으면 창 없이 바뀐 파일만 받아 옴
+  if (spOk()) SPS.sync(false); // 입력 자료: 쉐어포인트 최신 파일 받기 (담당자는 자동 저장, 다른 직원은 공유 보기)
+  renderBackupBtn();
 })();
 </script>
 </body>
