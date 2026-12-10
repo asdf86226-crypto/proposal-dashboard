@@ -294,7 +294,8 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
 <section class="tab" id="t-data">
   <div class="card">
     <h2>이카운트 데이터 (쉐어포인트 MMS)</h2>
-    <p class="hint">GitHub 주소로 열면 위쪽 줄에서 <b>쉐어포인트에서 자동으로</b> 받습니다(발주현황 대시보드와 같은 로그인). 쉐어포인트를 쓸 수 없을 때만 아래처럼 파일을 직접 넣으세요.</p>
+    <p class="hint">맨 위 줄에서 <b>쉐어포인트 MMS(두 회사 구매현황 · 판매현황 · BOM)에서 자동으로</b> 받습니다(발주현황 대시보드와 같은 로그인). 연결이 안 돼 있으면 맨 위 <b>↻ 다시 받기</b>를 누르세요.</p>
+    <div style="display:none"><!-- 2026-12-10 정민님 요청: MMS에서 받으므로 파일 직접 넣기는 숨김 -->
     <h3>파일을 직접 넣기</h3>
     <p class="hint">쉐어포인트 TADC 사이트 → 문서 → MMS → 태성정밀(또는 플로우텍) 폴더의 아래 세 파일을 한 번에 골라 넣으세요. 내 PC 탐색기의 'OneDrive - 태성정밀(주)' 바로가기에서 고르면 됩니다. 파일 종류는 머리글을 보고 알아서 구분합니다.</p>
     <ul class="steps">
@@ -304,6 +305,7 @@ pre{background:var(--chip);border-radius:6px;padding:10px;font-size:11.5px;overf
     </ul>
     <div class="drop" id="drop" style="margin-top:10px">여기에 파일을 끌어다 놓거나 <button class="b p" id="pickFiles">파일 고르기</button>
       <input type="file" id="fileIn" accept=".xlsx,.xls" multiple hidden></div>
+    </div>
     <div class="status" id="dataStatus" style="margin-top:10px"></div>
   </div>
 
@@ -823,7 +825,7 @@ function spLine(state, extra) { // state: 'checking' | 'on' | 'off' | 'error' | 
   const btn = `<button class="b sp-btn" id="spBtn">📥 쉐어포인트 자료 가져오기</button>`;
   if (state === 'na') { el.innerHTML = '<span class="dot"></span>이 파일에서는 쉐어포인트에 연결할 수 없습니다 (GitHub 주소로 여세요) · 데이터 · 설정 탭에서 파일을 직접 넣을 수 있습니다'; return; }
   if (state === 'checking') { el.innerHTML = '<span class="dot"></span>쉐어포인트(MMS) 확인 중…'; return; }
-  if (state === 'off') { el.innerHTML = `<span class="dot"></span><b>연결 안 됨</b><span>· 버튼을 누르면 회사 계정으로 연결합니다</span>${btn}`; return; }
+  if (state === 'off') { el.innerHTML = `<span class="dot"></span><b>연결 안 됨</b><span>· 맨 위 ↻ 다시 받기를 누르면 회사 계정으로 연결합니다</span>${btn}`; return; }
   if (state === 'error') { el.innerHTML = `<span class="dot"></span><b>갱신 못 함</b><span>${esc(extra || '')}</span>${btn}`; return; }
   const l = ST().spLast || {};
   const parts = ['✅ 구매 ' + (l.buyAt || '–') + ' 기준 (그룹사 거래 제외)'];
@@ -2649,7 +2651,10 @@ function mmsCommonBar(opt){
 }
 </script>
 <script>
-mmsCommonBar({ loc:'오정민매니저 › 상품제안', move:['spTop','stTop'], onReload:()=>location.reload() });
+mmsCommonBar({ loc:'오정민매니저 › 상품제안', move:['spTop','stTop'],
+  // 연결 안 됨/갱신 못 함일 때는 위쪽 줄의 가져오기(로그인)를, 아니면 새로고침
+  onReload:()=>{ const b=document.getElementById('spBtn'); if(b) b.click(); else location.reload(); } });
+document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.mms-bar #spBtn{display:none!important}'}));
 </script>
 </body>
 </html>
