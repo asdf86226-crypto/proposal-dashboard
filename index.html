@@ -2656,5 +2656,75 @@ mmsCommonBar({ loc:'오정민매니저 › 상품제안', move:['spTop','stTop']
   onReload:()=>{ const b=document.getElementById('spBtn'); if(b) b.click(); else location.reload(); } });
 document.head.appendChild(Object.assign(document.createElement('style'),{textContent:'.mms-bar #spBtn{display:none!important}'}));
 </script>
+<style id="ts-dark-skin">/* ▼ 어두운 새 스타일 (2026-12-24) 시작 : 화면 색·모양만 바꿉니다(인쇄는 그대로). 이 style 묶음을 지우면 예전 모습으로 돌아갑니다 */
+@font-face{font-family:"TS Pretendard";src:url("../../common/PretendardVariable.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@media screen{
+html:not(#_){--ink:#e8ecfb;--ink-soft:#b4bbe0;--muted:#929bc9;--line:#323b70;--bg:#232b5a;--panel:#1e2550;--teal:#57cbd8;--teal-soft:#232b5a;--steel:#b4bbe0;--gray:#929bc9;--red:#ff9780;--red-soft:#232b5a;--input:#1e2550;--blue-in:#94b6ff;--hdr:#e8ecfb;--hdr-fg:#1e2550;--hdr-mut:#2a3266;--hdr-k:#388f96;--th:#e8ecfb;--row:#232b5a;--chip:#232b5a;--edge:#2a3266;--teal-edge:#345175;--red-edge:#504866;--solid:#e8ecfb;--on-solid:#1e2550;--bar-out:#2a3266;--bar-own-out:#324f73;--shadow:rgba(226, 231, 253, 0.6)}
+html:not(#_) header{background:#2a3266;color:#FFFFFF}
+html:not(#_) .brand .k{color:#7fd3da}
+html:not(#_) .sp-top .dot{background:#46518c}
+html:not(#_) .sp-top.on .dot{background:#009868}
+html:not(#_) .sp-top.off .dot{background:#b17000}
+html:not(#_) .brand .meta{color:#C9D3D9}
+html:not(#_) nav button{color:#C9D3D9}
+html:not(#_) nav button.grp::before{border-left:1px solid #323b70}
+html:not(#_) nav button.on{color:#FFFFFF}
+html:not(#_) input,html:not(#_) select,html:not(#_) textarea{border:1px solid #323b70}
+html:not(#_) button.p{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#FFFFFF}
+html:not(#_) button.d{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#FFFFFF}
+html:not(#_) th{background:#2a3266}
+html:not(#_) td{border-bottom:1px solid #323b70}
+html:not(#_) td.imgcell span{border:1px dashed #323b70}
+html:not(#_) td.imgcell img{background:#1e2550}
+html:not(#_) .kpi.hl{border-color:#4d7895}
+html:not(#_) .kpi.bad{border-color:#7c677a}
+html:not(#_) .slot{border:1px dashed #323b70}
+html:not(#_) .imgbox img{background:#1e2550}
+html:not(#_) .imgbox .ph{border:1px dashed #323b70}
+html:not(#_) .toast{background:#2a3266;color:#FFFFFF}
+html:not(#_) dialog .hd{background:#2a3266;color:#FFFFFF}
+html:not(#_) .chip.on{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#FFFFFF}
+html:not(#_) .exc{background:linear-gradient(95deg,#3a35e0,#7b3ff2);color:#FFFFFF}
+html:not(#_) .exc2{color:#7fd3da}
+html:not(#_) .exask{border:1px solid #4d7895}
+html:not(#_) .exin{border:1px dashed #323b70}
+html:not(#_) .exim{background:#1e2550}
+html:not(#_) .exim .x{background:rgba(30,37,80,0.85)}
+html:not(#_) .exim.add{border:1px dashed #323b70}
+html:not(#_) .qpic{background:#1e2550}
+html:not(#_) .qpic .x{background:rgba(30,37,80,0.9)}
+html:not(#_) .qpic.add{border:1px dashed #323b70}
+html:not(#_) .drop{border:2px dashed #323b70}
+html:not(#_) .mms-bar{font-family:"TS Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif;background:#232b5a;color:#e8ecfb;border-bottom:1px solid #323b70}
+html:not(#_) .mms-bar.drag{outline:2px dashed #4b89d1;background:#2a3266}
+html:not(#_) .mms-bar > button{background:#1e2550;color:#e8ecfb}
+html:not(#_) .mms-bar > .mms-up{background:linear-gradient(95deg,#3a35e0,#7b3ff2);border-color:#4888d5}
+html:not(#_) svg :not(text)[fill="#0E9AA7" i]{fill:#40b7c4}
+html:not(#_) [style*="background:#0E9AA7;"],html:not(#_) [style$="background:#0E9AA7"]{background-color:#40b7c4!important}
+html:not(#_) [style*=";color:#0E9AA7"]{color:#40b7c4!important}
+html:not(#_) svg :not(text)[fill="#C8553D" i]{fill:#f47d63}
+html:not(#_) [style*="background:#C8553D;"],html:not(#_) [style$="background:#C8553D"]{background-color:#f47d63!important}
+html:not(#_) [style*=";color:#C8553D"]{color:#f47d63!important}
+html:not(#_) svg :not(text)[fill="#4E6A7A" i]{fill:#8caabb}
+html:not(#_) [style*="background:#4E6A7A;"],html:not(#_) [style$="background:#4E6A7A"]{background-color:#8caabb!important}
+html:not(#_) [style*=";color:#4E6A7A"]{color:#8caabb!important}
+html:not(#_){color-scheme:dark;background:#10152f}
+html:not(#_) body{min-height:100vh;background:linear-gradient(180deg,#141a3a,#10152f) fixed;color:#e8ecfb;font-family:"TS Pretendard","Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+html:not(#_) dialog{background:#1e2550;color:#e8ecfb}
+:where(input:not([type=checkbox],[type=radio],[type=range],[type=color],[type=file],[type=button],[type=submit]),select,textarea){background-color:#232b5a;color:#e8ecfb;border:1px solid #3a4580}
+html:not(#_) :is(input[type=checkbox],input[type=radio]){accent-color:#7b5cff}
+html:not(#_) ::selection{background:#4b49d8;color:#fff}
+html:not(#_) ::placeholder{color:#8b94c4}
+html:not(#_) .mms-bar{background:#0c1130;color:#c6cdf0;border-color:#2a3263;font-family:inherit}
+html:not(#_) .mms-bar.ok{background:#0c1130;color:#8fe3bf;border-color:#2a3263}
+html:not(#_) .mms-bar.err{background:#3a1f3c;color:#ffb3a8;border-color:#6d3550}
+html:not(#_) .mms-bar.drag{background:#232b5a;outline-color:#9ab8ff}
+html:not(#_) .mms-bar button{background:#1e2550;color:#e8ecfb;border-color:#3a4580;border-radius:8px}
+html:not(#_) .mms-bar button:hover{background:#2f3873}
+html:not(#_) .mms-bar .mms-up{background:linear-gradient(95deg,#3a35e0,#7b3ff2);border-color:transparent;color:#fff}
+html:not(#_) body>header{background:#0c1130;border-bottom-color:transparent;box-shadow:none}
+
+}
+/* ▲ 어두운 새 스타일 끝 */</style>
 </body>
 </html>
